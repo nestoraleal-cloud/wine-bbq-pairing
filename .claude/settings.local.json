@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip install:*)",
+      "Bash(pip3 install:*)",
+      "Bash(python -m pip install -r /c/Users/nesto/my-first-claude-code/requirements.txt -q)",
+      "Bash(python3 -m pip install -r /c/Users/nesto/my-first-claude-code/requirements.txt -q)",
+      "Bash(/c/Users/nesto/AppData/Local/Microsoft/WindowsApps/python3.exe --version)",
+      "Bash(where conda:*)",
+      "Bash(where py.exe)",
+      "Read(//c/ProgramData/Miniconda3/**)",
+      "Read(//c/ProgramData/Anaconda3/**)"
+    ]
+  }
+}

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wine & BBQ Pairing Assistant</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Georgia', serif;
+      background: #1a0a00;
+      color: #f0e6d3;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header h1 {
+      font-size: 2.4rem;
+      color: #e8c06a;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: #c4a882;
+      font-size: 1rem;
+      font-style: italic;
+    }
+
+    .card {
+      background: #2a1205;
+      border: 1px solid #5c2e0a;
+      border-radius: 12px;
+      padding: 32px;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.9rem;
+      color: #c4a882;
+      margin-bottom: 8px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: #1a0a00;
+      border: 1px solid #5c2e0a;
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: #f0e6d3;
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus {
+      border-color: #e8c06a;
+    }
+
+    input[type="text"]::placeholder {
+      color: #6b4c30;
+    }
+
+    button {
+      background: #8b1a1a;
+      color: #f0e6d3;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 24px;
+      font-size: 1rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled) {
+      background: #a52020;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #results {
+      margin-top: 28px;
+      display: none;
+    }
+
+    #results h2 {
+      font-size: 1rem;
+      color: #e8c06a;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #5c2e0a;
+    }
+
+    #output {
+      color: #f0e6d3;
+      line-height: 1.75;
+      font-size: 0.975rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Style bold and italic rendered via JS */
+    #output strong {
+      color: #e8c06a;
+      font-size: 1.05rem;
+    }
+
+    #output em {
+      color: #c4a882;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #5c2e0a;
+      border-top-color: #e8c06a;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .error {
+      color: #e87070;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🍷 Wine & BBQ Pairing</h1>
+    <p>Tell us what's on the grill — we'll find the perfect wine</p>
+  </header>
+
+  <div class="card">
+    <label for="dish">What are you grilling?</label>
+    <div class="input-row">
+      <input
+        type="text"
+        id="dish"
+        placeholder="e.g. baby back ribs with smoky rub, grilled salmon, lamb chops…"
+        autocomplete="off"
+      >
+      <button id="submit-btn" onclick="getPairings()">Pair It</button>
+    </div>
+
+    <div id="results">
+      <h2>Your Wine Pairings</h2>
+      <div id="output"></div>
+    </div>
+  </div>
+
+  <script>
+    const input = document.getElementById('dish');
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') getPairings();
+    });
+
+    function renderMarkdown(text) {
+      return text
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>');
+    }
+
+    async function getPairings() {
+      const dish = input.value.trim();
+      if (!dish) { input.focus(); return; }
+
+      const btn = document.getElementById('submit-btn');
+      const results = document.getElementById('results');
+      const output = document.getElementById('output');
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>Pairing…';
+      results.style.display = 'block';
+      output.innerHTML = '';
+
+      let raw = '';
+
+      try {
+        const res = await fetch('/pairings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dish }),
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          output.innerHTML = `<span class="error">${err.error}</span>`;
+          return;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          raw += decoder.decode(value, { stream: true });
+          output.innerHTML = renderMarkdown(raw);
+          output.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+      } catch (err) {
+        output.innerHTML = '<span class="error">Something went wrong. Please try again.</span>';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Pair It';
+      }
+    }
+  </script>
+
+</body>
+</html>
